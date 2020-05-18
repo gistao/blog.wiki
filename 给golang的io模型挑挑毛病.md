@@ -1,9 +1,9 @@
 - [高效的io模型是什么样的](#高效的io模型是什么样的)
-  * [那什么是高效的IO模型，应该有几个要素(不聊内核层的优化)](#那什么是高效的IO模型，应该有几个要素(不聊内核层的优化))
+  * [那什么是高效的IO模型，应该有几个要素(不聊内核层的优化)](#那什么是高效的io模型应该有几个要素不聊内核层的优化)
 - [典型的io模型有哪些](#典型的io模型有哪些)
 - [golang的io模型是什么样的](#golang的io模型是什么样的)
-- [cache affinity重要吗](#cache affinity重要吗)
-- [go的cache affinity怎么样](#go的cache affinity怎么样)
+- [cache affinity重要吗](#cache-affinity重要吗)
+- [go的cache affinity怎么样](#go的cache-affinity怎么样)
 - [go的io模型好吗](#go的io模型好吗)
 
 # 高效的io模型是什么样的
