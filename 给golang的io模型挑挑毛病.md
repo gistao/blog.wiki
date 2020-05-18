@@ -52,7 +52,7 @@ nginx每个worker进程将读写捆绑在一起，整体通过锁来实现fd的w
 
 # golang的io模型是什么样的
 
-网上分析源码的很多了，这里通过程序伪代码来仅串一下(go1.13版本)。
+网上分析源码的很多了，这里通过程序伪代码来串一下(go1.13版本)。
 
 ```
 lt, err := net.ListenTCP("tcp", addr)
@@ -97,7 +97,10 @@ func netpollopen(fd uintptr, pd *pollDesc) int32 {
 }
 ```
 
-相当于将listen fd加入到epoll中，用的是ET模式，另外，所有的fd在生命周期只会被add和del一次，实现是极好的。
+相当于将listen fd加入到epoll中，用的是ET模式，另外，所有的fd在生命周期只会被add和del一次，go的实现是极好的。
+
+为了只add一次，所有fd的可写事件必然一起add，如果一个新连接进来，可写事件是会被立即检查出的，你可能会担心程序空跑一次，在go里不用担心，
+首先调度是不应该被io wait住的，超时时间设置的是0：不等待。
 
 ```
 func netpoll(block bool) gList {
