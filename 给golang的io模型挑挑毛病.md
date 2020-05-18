@@ -38,6 +38,7 @@ A线程读完，然后发送给B线程消费，会有个切换的代价和delay�
 io线程处理recv和write，worker线程处理process，通过队列以达到解耦互不影响效果，但是引入了很多问题，比如内存过载，需要额外添加内存水位策略来解决，同时结合前边分析来看不是很高效。
 
 * nginx模型
+![](https://github.com/gistao/blog/blob/master/golang_io/2.png?raw=true)
 
 nginx每个worker进程将读写捆绑在一起，整体通过锁来实现fd的work sharing，并且可以通过进程和cpu核绑定以加强affinity，看起来不错，但是每个worker进程彼此独立，没有work stealing，且在进程间实现这个不靠谱。
 
@@ -184,9 +185,10 @@ func netpollblock(pd *pollDesc, mode int32, waitio bool) bool {
 Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m继续执行下一个g，挂起的g只是在等一个信号，试想一下，我们recv后，需要继续recv，那么前边recv的process相当于是新起一个g并放到p的本地队列里，gopark后就接着对它进行处理了，看起来cache affinity不错，但是这个g只是放到p本地队列的最后变，假如M先去处理了别的g，那cache就污染了。
 
 # cache affinity重要吗
+![](https://github.com/gistao/blog/blob/master/golang_io/3.jpg?raw=true)
 
 网上找的，速度性能呈现数量级的下降，下边是我这一个老机器执行lscpu得到的cache的大小
-
+![](https://github.com/gistao/blog/blob/master/golang_io/4.png?raw=true)
 
 # go的cache affinity怎么样
 前边基本已经分析过了，这里做个测试：起一些协程，执行sleep，查看协程跑在哪个线程、哪个核上。
@@ -243,9 +245,13 @@ func main() {
 
 执行下看看
 
+![](https://github.com/gistao/blog/blob/master/golang_io/6.png?raw=true)
+
 go为了高并发，执行的是相当的飘逸。
 
 可不可以增强下cache affinity，我们取消掉worker函数的两行注释，再运行一把
+
+![](https://github.com/gistao/blog/blob/master/golang_io/5.png?raw=true)
 
 可以了，需要我们引入cgo，且只能在g里设置lock，相当于每个g要独占一个m，试想一下我们有上百万个连接……
 
