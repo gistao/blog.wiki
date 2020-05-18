@@ -52,7 +52,9 @@ nginx每个worker进程将读写捆绑在一起，整体通过锁来实现fd的w
 
 # golang的io模型是什么样的
 
-网上分析源码的很多了，这里通过程序伪代码来串一下(go1.13版本)。
+这两天突然流行起来马斯克的第一性原理，这个原理大意是不要类比，看别人这么做自己也那么做必定创新很小，这不就是我国的知其然知其所以然嘛。
+
+网上分析源码的很多了，这里通过程序伪代码，带着问题来分析一下(go1.13版本)。
 
 ```
 lt, err := net.ListenTCP("tcp", addr)
@@ -97,7 +99,7 @@ func netpollopen(fd uintptr, pd *pollDesc) int32 {
 }
 ```
 
-相当于将listen fd加入到epoll中，用的是ET模式，另外，所有的fd在生命周期只会被add和del一次，go的实现是极好的。
+相当于将listen fd加入到epoll中，用的是ET模式，另外，所有的fd在生命周期只会被add和del一次，go的实现是不错的。
 
 为了只add一次，所有fd的可写事件必然一起add，如果一个新连接进来，可写事件是会被立即检查出的，你可能会担心程序空跑一次，在go里不用担心，
 首先调度是不应该被io wait住的，超时时间设置的是0：不等待。
@@ -116,9 +118,9 @@ retry:
 	n := epollwait(epfd, &events[0], int32(len(events)), waitms)
 ```
 
-netpoll执行了epollwait来检查ready事件，这个函数可以被所有的M执行，包括那个监控M(sysmon)，注意虽然M数量和cpu核数量不一样，但是P和cpu核数一样，并且go调度保证了只有P个并行M，所以go的这块实现符合前边分析的多核wait因素，实现是极好的。
+netpoll执行了epollwait来检查ready事件，这个函数可以被所有的M执行，包括那个监控M(sysmon)，注意虽然M数量和cpu核数量不一样，但是P和cpu核数一样，并且go调度保证了只有P个并行M，所以go的这块实现符合前边分析的多核wait因素，实现是不错的。
 
-由于epoll是全局唯一，同时await出多个fd事件是如何sharing的？
+由于epoll是全局唯一，await出多个fd事件是如何sharing的？
 
 ```
 // Finds a runnable goroutine to execute.
@@ -165,15 +167,15 @@ func findrunnable() (gp *g, inheritTime bool) {
 	}
 ```
 
-这个函数是线程(M)找可运行的g。
+这个函数是用作线程(M)找可运行的g。
 
-第三段代码：调用netpoll检查事件，取出事件链表，取一个在当前线程去执行，剩下的放到g全局可运行队列里去(injectglist)。
+第三段代码：调用netpoll检查事件，取出事件链表，取一个g在当前线程去执行，剩下的放到g全局可运行队列里去(injectglist)。
 
-第二段代码：从全局队列取出一半事件放在p的本地队列里，然后直接执行一个g。取一半这么多？二分法？
+第二段代码：从全局队列取出一半事件放在p的本地队列里，然后直接执行一个g。
 
 第一段代码：从绑定的p本地队列取出g来执行。
 
-第四段代码：从别的p本地队列偷一半g过来。第二段取一半有没有担心太多，没事还能别的偷一半，所以看起来go就是分而治之的二分法来做的sharing，我相信应该是没做调度测试的，因为要么轮训取1，要么取1半，简单嘛。
+第四段代码：从别的p本地队列偷一半g过来。第二段取一半有没有担心太多，没事，这就偷了一半，所以看起来go就是用分而治之的二分法来做的sharing，我相信应该是没做调度测试的，因为要么轮训取1，要么取1半，简单嘛。
 
 go里牵扯到偷的队列都是双端队列，总结一下sharing就是一把大锁(全局队列)然后大家抢，抢多了(因为你也不知道哪个fd事件重)就被偷(stealing)。感觉不是很好，首先有个大锁，其次说下cache affinity，这个有两层含义，1是事件ready后，其实数据已经被内核从网卡读到缓存里，然后g(ready线程)从缓存拷贝(recv)到用户态这个是1个cache 是否miss；2是数据处理g和1的cache是否miss，这两个在go里都是不考虑的，对于不改变go的情况下，我们只能尽量保证recv数据后就赶紧处理，内核层面的事情就更不用考虑了，但是有很多业务是全双工的，对端发完一个数据后可能紧跟着发下一个数据，这时我们只能继续recv，然后上一条数据go出一个协程来执行，不过这个协程优先被本P处理，当没有后续数据污染cache时，go调度处理本协程还是有affinity的。还有一个问题是一次recv并没有完全读完一个完整消息，我们需要多次读，那么最后处理的线程上必定不能保证有所有的cache，即发生cache miss。
 
@@ -198,7 +200,7 @@ func netpollblock(pd *pollDesc, mode int32, waitio bool) bool {
 
 如果当前没有可被accept的事件，那么当前g会被休眠(gopark),有事件后会被调度唤醒继续执行。伪代码的recv和write和accept流程是一样的，不再罗嗦。
 
-Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m继续执行下一个g，挂起的g只是在等一个信号，试想一下，我们recv后，需要继续recv，那么前边recv的process相当于是新起一个g并放到p的本地队列里，gopark后就接着对它进行处理了，看起来cache affinity不错，但是这个g只是放到p本地队列的最后变，假如M先去处理了别的g，那cache就污染了。
+Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m继续执行下一个g，挂起的g只是在等一个信号，试想一下，我们recv后，需要继续recv，那么前边recv的process相当于是新起一个g并放到p的本地队列里，gopark后就接着对它进行处理了，看起来cache affinity不错，但是这个g只是放到p本地队列的最后位置，假如M还有g要处理，那cache就污染了。
 
 # cache affinity重要吗
 ![](https://github.com/gistao/blog/blob/master/golang_io/3.jpg?raw=true)
@@ -274,4 +276,4 @@ go为了高并发，执行的是相当的飘逸。
 # go的io模型好吗
 从前边分析可以看出，go是为了高并发而生，而不是高吞吐，并且io只是它调度的一个子集，要求简单可靠，总体看比前边两个io模型要好的多。
 
-cache affinity相当不好。
+cache affinity呢，相当不好。
