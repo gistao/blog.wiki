@@ -33,7 +33,7 @@ A线程读完，然后发送给B线程消费，会有个切换的代价和delay�
 # 典型的io模型有哪些
 
 * io/worker模型
-
+![](https://github.com/gistao/blog/blob/master/golang_io/1.png?raw=true)
 
 io线程处理recv和write，worker线程处理process，通过队列以达到解耦互不影响效果，但是引入了很多问题，比如内存过载，需要额外添加内存水位策略来解决，同时结合前边分析来看不是很高效。
 
