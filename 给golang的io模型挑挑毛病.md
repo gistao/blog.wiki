@@ -267,6 +267,8 @@ func main() {
 
 ![](https://github.com/gistao/blog/blob/master/golang_io/6.png?raw=true)
 
+worker表示g；TID表示线程id；CPU表示cpu核id。
+
 go为了高并发，执行的是相当的飘逸。
 
 取消掉worker函数的两行注释，将g、m和cpu核绑定下增强下cache affinity，再运行一把
