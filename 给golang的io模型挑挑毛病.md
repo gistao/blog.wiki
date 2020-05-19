@@ -267,11 +267,11 @@ func main() {
 
 go为了高并发，执行的是相当的飘逸。
 
-可不可以增强下cache affinity，我们取消掉worker函数的两行注释，再运行一把
+取消掉worker函数的两行注释，将g、m和cpu核绑定下增强下cache affinity，再运行一把
 
 ![](https://github.com/gistao/blog/blob/master/golang_io/5.png?raw=true)
 
-可以了，需要我们引入cgo，且只能在g里设置lock，相当于每个g要独占一个m，试想一下我们有上百万个连接……
+不飘了，这需要我们引入cgo，且只能在g层面里设置lockos，相当于每个g要独占一个m，试想一下我们有上百万个连接……
 
 # go的io模型好吗
 从前边分析可以看出，go是为了高并发而生，而不是高吞吐，并且io只是它调度的一个子集，要求简单可靠，总体看比前边两个io模型要好的多。
