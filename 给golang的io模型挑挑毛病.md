@@ -118,7 +118,7 @@ retry:
 	n := epollwait(epfd, &events[0], int32(len(events)), waitms)
 ```
 
-netpoll执行了epollwait来检查ready事件，这个函数可以被所有的M执行，包括那个监控M(sysmon)，注意虽然M数量和cpu核数量不一样，但是P和cpu核数一样，并且go调度保证了只有P个并行M，所以go的这块实现符合前边分析的多核wait因素，实现是不错的。
+netpoll执行了epollwait来检查ready事件，这个函数可以被所有的M执行，包括监控M(sysmon)和M(gc)，注意虽然M数量和cpu核数量不一样，但是P和cpu核数一样，并且go调度保证了只有P个并行M，所以go的这块实现符合前边分析的多核wait因素，实现是不错的。
 
 由于epoll是全局唯一，await出多个fd事件是如何sharing的？
 
