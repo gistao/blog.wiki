@@ -200,7 +200,9 @@ func netpollblock(pd *pollDesc, mode int32, waitio bool) bool {
 
 如果当前没有可被accept的事件，那么当前g会被休眠(gopark),有事件后会被调度唤醒继续执行。伪代码的recv和write和accept流程是一样的，不再罗嗦。
 
-Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m继续执行下一个g，挂起的g只是在等一个信号，试想一下，我们recv后，需要继续recv，那么前边recv的process相当于是新起一个g并放到p的本地队列里，gopark后就接着对它进行处理了，看起来cache affinity不错，但是这个g只是放到p本地队列的最后位置，假如还有更靠前的g要处理，那cache就污染了。
+Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m将继续执行下一个g，挂起的g只是在等待被调度的一块代码。
+
+有的业务req后不用等ack，会继续req，server recv后，需要继续recv，第一次recv数据的process需要新起一个g，这个g会放到本p的本地队列里，m将第二次recv gopark后，就接着对process g进行处理了，同一个线程同一个核，cache affinity不错，但是这个g只是放到p本地队列的最后位置，假如还有更靠前的g要处理，那cache就污染了。
 
 # cache affinity重要吗
 ![](https://github.com/gistao/blog/blob/master/golang_io/3.jpg?raw=true)
