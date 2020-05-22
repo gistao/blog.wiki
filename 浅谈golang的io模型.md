@@ -202,7 +202,7 @@ func netpollblock(pd *pollDesc, mode int32, waitio bool) bool {
 
 Linux有几个关于ucontext的api，可以保存上下文到堆栈上以及切换上下文，这里的gopark就是将当前栈g切到g0上，g0就是那堆调度代码，意思就是线程m将继续执行下一个g，挂起的g只是在等待被调度的一块代码。
 
-有的业务req后不用等ack，会继续req，server recv后，需要继续recv，第一次recv数据的process需要新起一个g，这个g会放到本p的本地队列里，m将第二次recv gopark后，就接着对process g进行处理了，同一个线程同一个核，cache affinity不错，但是这个g只是放到p本地队列的最后位置，假如还有更靠前的g要处理，那cache就污染了。
+有的业务req后不用等ack，会继续req，server recv后，需要继续recv，第一次recv数据的process需要新起一个g，这个g会放到本p的本地队列里，m将第二次recv gopark后，就接着对process g进行处理了，同一个线程同一个核，cache affinity不错，但是这个g只是放到p本地队列的最后位置，假如还有更靠前的g要处理，那cache就污染了，注意本地队列最大容量256，放不了会放到全局队列里。
 
 # cache affinity重要吗
 ![](https://github.com/gistao/blog/blob/master/golang_io/3.jpg?raw=true)
