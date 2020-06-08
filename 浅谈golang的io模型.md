@@ -48,7 +48,7 @@ io线程处理recv和write，worker线程处理process，通过队列以达到�
 * nginx模型
 ![](https://github.com/gistao/blog/blob/master/golang_io/2.png?raw=true)
 
-nginx每个worker进程将读写捆绑在一起，整体通过锁来实现fd的work sharing，并且可以通过进程和cpu核绑定以加强affinity，看起来不错，但是每个worker进程彼此独立，没有work stealing，且在进程间实现这个不靠谱。
+nginx每个worker进程将读写捆绑在一起，整体通过锁来实现fd的work sharing，并且可以通过进程和cpu核绑定以加强affinity，看起来不错，但是每个worker进程彼此独立，没有work stealing，且在进程间实现这个不靠谱，这个问题在一次请求=一次连接业务下没有问题，因为连接均衡了请求处理自然均衡，但对于连接和请求不是一比一的业务，这个问题就显得相当严重。
 
 # golang的io模型是什么样的
 
